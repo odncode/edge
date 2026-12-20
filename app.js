@@ -1,6 +1,6 @@
 {
 'use strict';
-const VERSION='0.8.1';
+const VERSION='0.8.3';
 const C=E.C,$=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mean=E.u.mean,sec=ms=>(ms/1000).toFixed(1)+'s';
@@ -22,6 +22,7 @@ async function saveMeta(){try{for(const[k,v]of Object.entries(S.meta))await stor
 
 /* ---------- screens ---------- */
 const SCREENS=['home','round','results','lesson','stats','data','range','bet','trade','puzzle'];
+var homeDay=null; // the day the home screen was last drawn for
 function show(id){for(const s of SCREENS)$(s).classList.toggle('hidden',s!==id);window.scrollTo(0,0)}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)}
 const RED=s=>s==='♥'||s==='♦';
@@ -31,6 +32,7 @@ function withSession(notes){const m=E.M(),mins=E.todayMinutes(),d=E.dk(Date.now(
   if(mins>=14&&m.nudgeDay!==d){m.nudgeDay=d;saveMeta();return[...notes,{k:'good',t:`That's about ${mins} minutes today, a full session. A good place to stop, or keep going: the button always knows what's next.`}]}return notes}
 const MODENAME=k=>(MODES.find(x=>x[0]===k)||[,,k])[2];
 function renderHome(){
+  homeDay=E.dk(Date.now());
   const m=E.M(),rd=E.readiness(),step=E.nextStep(),open={quick:true,range:true,bet:!!m.bOpen,trade:!!m.tOpen,puzzle:!!m.pOpen};
   let h=`<div class="top"><div class="logo glow">EDGE</div><div class="chips"><span class="chipc"><i></i>${E.streak()}d</span></div></div>
     <div class="hand">${MODES.map(([k,s,n])=>open[k]?`<div class="mc ${RED(s)?'red':''}${E.freshness(k)<1?' fade':''}"><span class="cn">${s}</span><i class="f" data-f="${(rd.modes[k]*100).toFixed(1)}"></i><span class="s">${s}</span><span class="n">${n}</span><span class="pc">${Math.round(rd.modes[k]*100)}%</span></div>`
@@ -669,4 +671,7 @@ window.addEventListener('error',()=>{try{toast('Something went wrong. Your saved
   if(!store.ok)setTimeout(()=>toast('This browser won\'t let Edge save. You can play, but progress won\'t be kept.'),400);
   try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 })();
+// a new day while the app sat in the background: redraw the home screen so today's counts start again
+function refreshDay(){if(document.hidden||!homeDay)return;if(E.dk(Date.now())!==homeDay&&!$('home').classList.contains('hidden'))renderHome()}
+document.addEventListener('visibilitychange',refreshDay);window.addEventListener('pageshow',refreshDay);setInterval(refreshDay,60000);
 }
