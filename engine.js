@@ -45,7 +45,7 @@ const CONCEPTS=[
   rule:['If two things don\'t affect each other, the chance of both = one chance × the other.','Cards put back ("with replacement") are independent. Cards kept out are not: the second draw has one fewer card.'],
   trap:['Without replacement, both the top and bottom shrink by one: 13/52 then 12/51.','Ask "does the first result change the second?" before multiplying.']},
  {id:'combos',name:'Combinations',suit:'♠',src:'GB §4.2 Combinatorial analysis, §4.4 (binomial); HOTS Ch.4 (two-card questions)',
-  rule:['"n choose k" = the number of ways to pick k things from n, order not mattering.','Build it up: n × (n − 1) … over k × (k − 1) … e.g. 5 choose 2 = (5 × 4) ÷ (2 × 1) = 10.'],
+  rule:['"n choose k" = the number of ways to pick k things from n, order not mattering.','Build it up: n × (n − 1) … over k × (k − 1) … e.g. 5 choose 2 = (5 × 4) ÷ (2 × 1) = 20 ÷ 2 = 10. Cancel before multiplying to keep numbers small.'],
   trap:['Exactly k heads in n flips = (n choose k) ÷ 2ⁿ. The "choose" counts which flips are the heads.','If order doesn\'t matter in the question, don\'t count it in the answer.']},
  {id:'linearity',name:'Linearity',suit:'♥',src:'JS: Expected Value (E[X+Y] = EX + EY even if not independent); GB §4.5 (sum of random variables)',
   rule:['The average of a total = the total of the averages. Always, even when the parts depend on each other.','Expected number of hearts in 8 cards: each card is a heart 1/4 of the time, so 8 × 1/4 = 2.'],
@@ -57,7 +57,7 @@ const CONCEPTS=[
   rule:['"The biggest is at most k" means every one is at most k. So P(max ≤ k) = (chance one is ≤ k) multiplied for each.','"The smallest is at least k" works the same way the other side round.'],
   trap:['P(max = k) = P(max ≤ k) − P(max ≤ k − 1).','Don\'t try to count "max equals k" head on. Use the ≤ trick and subtract.']},
  {id:'waiting',name:'Waiting times',suit:'♠',src:'JS: Problem Solving Tools (Recursion); GB §4.5, §5.1',
-  rule:['If something happens with chance p each try, you wait 1 ÷ p tries on average.','For streaks, use recursion: write the wait from where you are in terms of itself, then solve.'],
+  rule:['If something happens with chance p each try, you wait 1 ÷ p tries on average. Dividing 1 by a fraction just flips it: 1 ÷ 2/6 = 6/2 = 3.','For streaks, use recursion: write the wait from where you are in terms of itself, then solve.'],
   trap:['Two heads in a row is not 2 × 2 = 4. A tail sends you back to the start, so it\'s 6.','Set up E = 1 + (chance of going back) × E, and solve for E.']},
  {id:'bayes',name:'Bayes',suit:'♥',src:'GB §4.3 Conditional probability and Bayes\' formula; JS: Conditional Probability (priors)',
   rule:['Start with your belief (the prior). Evidence updates it.','P(cause given evidence) = P(cause) × P(evidence if cause) ÷ P(evidence overall).'],
@@ -126,49 +126,55 @@ E.gen=function(c,tier){const pool=G[c].filter(g=>!tier||g.tier===tier);const g=p
 E.hasTier=(c,tier)=>G[c].some(g=>g.tier===tier);
 
 /* ---------- worked steps (my own explanations) ---------- */
+// ---- arithmetic shown in full (shared with the puzzles; written in puzzles.js) ----
+const AR=(typeof PUZZLES!=='undefined'?PUZZLES:require('./puzzles.js')).ARITH;
+const{fpowSteps,mulB,divB,powTxt,fpowTxt,simpTxt,asNum,tidy,oneMinus,mulTxt,prodTxt,nckTxt}=AR;
+E.arith=AR;
+const listWays=s=>{const w=[];for(let a=1;a<=6;a++){const b=s-a;if(b>=1&&b<=6)w.push(`${a}+${b}`)}return w};
 E.steps=function(p){const m=p.m,A=fs(p.ans);
  switch(p.c+'.'+p.kind){
-  case'counting.sum':{const w=[];for(let a=1;a<=6;a++){const b=m.s-a;if(b>=1&&b<=6)w.push(`${a}+${b}`)}return[`36 equally likely pairs`,`Ways to make ${m.s}: ${w.join(', ')} (${w.length})`,`${w.length}/36 = ${A}`]}
-  case'counting.event':{const[v]=DIE_EV[m.k];return[`Faces that work: ${v.join(', ')}`,`${v.length}/6 = ${A}`]}
+  case'counting.sum':{const w=listWays(m.s);return[`Two dice: 6 × 6 = 36 equally likely pairs`,`Ways to make ${m.s}: ${w.join(', ')} (${w.length})`,simpTxt(w.length,36)]}
+  case'counting.event':{const[v]=DIE_EV[m.k];return[`Faces that work: ${v.join(', ')}`,simpTxt(v.length,6)]}
   case'counting.sumrange':{const want=[],other=[];for(let t=2;t<=12;t++)(m.ge?t>=m.s:t<=m.s)?want.push(t):other.push(t);
-    const L=(arr)=>arr.map(t=>sumWays(t)).join(' + ');const o=36-m.w;
-    return want.length<=other.length?[`Ways for each sum ${want.join(', ')}: ${L(want)}`,`Total ${m.w} of 36`,`= ${A}`]:
-      [`Quicker to count the sums you don't want (${other.join(', ')}): ${L(other)} = ${o}`,`36 − ${o} = ${m.w} of 36`,`= ${A}`]}
-  case'counting.doubles':return[`6 doubles (1-1 … 6-6) out of 36`,`= 1/6`];
-  case'complement.dice6':return[`None of ${m.n} dice is a 6: (5/6)^${m.n} = ${5**m.n}/${6**m.n}`,`At least one: 1 − that`,`= ${A}`];
-  case'complement.coins':return[`No heads at all: (1/2)^${m.n} = 1/${2**m.n}`,`1 − 1/${2**m.n} = ${A}`];
-  case'complement.prodeven':return[`The product is odd only if every die is odd`,`P(all odd) = (1/2)^${m.n} = 1/${2**m.n}`,`P(even) = 1 − 1/${2**m.n} = ${A}`];
-  case'complement.notsame':return[`All the same: the first die can be anything; the rest must match it`,`P(all same) = (1/6)^${m.n-1} = 1/${6**(m.n-1)}`,`Not all same = ${A}`];
-  case'ev.dn':return[`Average of 1 to ${m.N} = (1 + ${m.N}) ÷ 2`,`= ${fdec(p.ans)}`];
-  case'ev.six':return[`£${m.x} one time in 6, else 0`,`${m.x} × 1/6 = ${fdec(p.ans)}`];
-  case'ev.bet':{const n=m.a*m.W-(m.b-m.a)*m.L;return[`Win: ${m.a}/${m.b} × ${m.W} = ${m.a*m.W}/${m.b}`,`Lose: ${m.b-m.a}/${m.b} × ${m.L} = ${(m.b-m.a)*m.L}/${m.b}`,`${m.a*m.W}/${m.b} − ${(m.b-m.a)*m.L}/${m.b} = ${n}/${m.b} = ${A}${p.ans[0]<0?' (a bad bet)':''}`]}
-  case'ev.swap6':return[`Normal faces 1–5 add to 15`,`Plus the 6 face paying ${m.Y}: total ${15+m.Y}`,`Average: ${15+m.Y}/6 = ${A}`];
-  case'indep.with':return[`Put back, so the draws are independent`,`${m.c}/52 × ${m.c}/52 = ${m.c*m.c}/2704`,`= ${A}`];
-  case'indep.without':return[`First: ${m.c}/52`,`Second, one fewer of each: ${m.c-1}/51`,`${m.c}/52 × ${m.c-1}/51 = ${A}`];
-  case'indep.coindie':return[`Heads: 1/2. Roll ≥ ${m.k}: ${7-m.k}/6`,`Independent, so multiply: ${7-m.k}/12 = ${A}`];
-  case'combos.nck':{const top=[],bot=[];for(let i=0;i<m.k;i++){top.push(m.n-i);bot.push(m.k-i)}return[`(${top.join(' × ')}) ÷ (${bot.join(' × ')})`,`= ${A}`]}
-  case'combos.binom':return[`Ways to place ${m.k} heads among ${m.n} flips: ${m.n} choose ${m.k} = ${nCk(m.n,m.k)}`,`Each sequence has chance 1/${2**m.n}`,`${nCk(m.n,m.k)}/${2**m.n} = ${A}`];
-  case'combos.pick2':return[`Pairs of traders: ${m.k} choose 2 = ${nCk(m.k,2)}`,`All pairs: ${m.n} choose 2 = ${nCk(m.n,2)}`,`${nCk(m.k,2)}/${nCk(m.n,2)} = ${A}`];
-  case'combos.pairsuit':return m.pair?[`First card: anything`,`Second must match its rank: 3 left of 51`,`= 1/17`]:[`First card: anything`,`Second must match its suit: 12 left of 51`,`= 4/17`];
-  case'linearity.sumdice':return[`Each die averages 3.5`,`${m.n} × 3.5 = ${fdec(p.ans)}`];
-  case'linearity.sixes':return[`Each die is a 6 with chance 1/6`,`${m.n} × 1/6 = ${fdec(p.ans)}`];
-  case'linearity.cards':return[`Each card is one of the ${m.t} with chance ${m.c}/52`,`Dependence doesn't matter for the average`,`${m.k} × ${m.c}/52 = ${A}`];
+    const L=(arr)=>arr.map(t=>sumWays(t)).join(' + ');const o=36-m.w,rule=`(a sum s up to 7 has s − 1 ways; above 7 it has 13 − s)`;
+    return want.length<=other.length?[`Ways for each sum ${want.join(', ')}: ${L(want)} = ${m.w} ${rule}`,`${m.w} of 36 pairs`,simpTxt(m.w,36)]:
+      [`Quicker to count the sums you don't want (${other.join(', ')}): ${L(other)} = ${o} ${rule}`,`36 − ${o} = ${m.w} of 36 pairs`,simpTxt(m.w,36)]}
+  case'counting.doubles':return[`6 doubles (1-1 … 6-6) out of 6 × 6 = 36 pairs`,simpTxt(6,36)];
+  case'complement.dice6':return[`"At least one 6" is easier through its opposite: no 6s at all`,...fpowSteps(5,6,m.n,`Each die misses with chance 5/6, so all ${m.n} miss: `),`At least one: ${oneMinus(5**m.n,6**m.n)}`];
+  case'complement.coins':return[`"At least one head" is easier through its opposite: no heads at all`,...fpowSteps(1,2,m.n,'Each coin is tails with chance 1/2: '),oneMinus(1,2**m.n)];
+  case'complement.prodeven':return[`The product is odd only if every die is odd (one even number makes it even)`,...fpowSteps(1,2,m.n,'Each die is odd with chance 1/2, so P(all odd) = '),`P(even) = ${oneMinus(1,2**m.n)}`];
+  case'complement.notsame':return[`All the same: the first die can be anything; the other ${m.n-1} must each match it (chance 1/6 each)`,...(m.n-1>1?fpowSteps(1,6,m.n-1,'P(all same) = '):['P(all same) = 1/6']),`Not all the same: ${oneMinus(1,6**(m.n-1))}`];
+  case'ev.dn':return[`Average of 1 to ${m.N}: the middle, (first + last) ÷ 2`,`(1 + ${m.N}) ÷ 2 = ${m.N+1} ÷ 2 = ${fdec(p.ans)}`];
+  case'ev.six':return[`£${m.x} one time in 6, else 0`,`${m.x} × 1/6 = ${asNum(m.x,6)}`];
+  case'ev.bet':{const n=m.a*m.W-(m.b-m.a)*m.L;return[`Win: ${m.a}/${m.b} × ${m.W} = ${m.a*m.W}/${m.b}`,`Lose: ${m.b-m.a}/${m.b} × ${m.L} = ${(m.b-m.a)*m.L}/${m.b}`,`Same bottom, so subtract the tops: (${m.a*m.W} − ${(m.b-m.a)*m.L})/${m.b} = ${simpTxt(n,m.b)}${p.ans[0]<0?' (a bad bet)':''}`]}
+  case'ev.swap6':{const T=15+m.Y;return[`Normal faces: 1 + 2 + 3 + 4 + 5 = 15`,`Plus the 6 face paying ${m.Y}: 15 + ${m.Y} = ${T}`,`Average over 6 faces: ${asNum(T,6)}`]}
+  case'indep.with':return[`Put back, so the draws are independent: multiply`,mulTxt(m.c,52,m.c,52)];
+  case'indep.without':return[`First: ${m.c}/52`,`Second, one fewer of each: ${m.c-1}/51`,mulTxt(m.c,52,m.c-1,51)];
+  case'indep.coindie':return[`Heads: 1/2. Roll ≥ ${m.k}: ${7-m.k} faces of 6, so ${7-m.k}/6`,`Independent, so multiply: 1/2 × ${7-m.k}/6 = ${7-m.k}/12`+(gcd(7-m.k,12)>1?`; ${simpTxt(7-m.k,12).split('; ')[1]}`:'')];
+  case'combos.nck':return[`Choose ${m.k} from ${m.n}: multiply ${m.k} numbers counting down from ${m.n}, divide by ${m.k} × … × 1`,nckTxt(m.n,m.k)];
+  case'combos.binom':return[`Ways to place ${m.k} head${m.k>1?'s':''} among ${m.n} flips: ${nckTxt(m.n,m.k)}`,`Each exact sequence has chance ${fpowTxt(1,2,m.n)}`,`${nCk(m.n,m.k)} × 1/${2**m.n} = ${simpTxt(nCk(m.n,m.k),2**m.n)}`];
+  case'combos.pick2':return[`Pairs of traders: ${nckTxt(m.k,2)}`,`All pairs: ${nckTxt(m.n,2)}`,`${simpTxt(nCk(m.k,2),nCk(m.n,2))}`];
+  case'combos.pairsuit':return m.pair?[`First card: anything`,`Second must match its rank: 3 of that rank left among 51 cards`,simpTxt(3,51)]:[`First card: anything`,`Second must match its suit: 12 of that suit left among 51 cards`,simpTxt(12,51)];
+  case'linearity.sumdice':return[`Each die averages (1 + 6) ÷ 2 = 3.5, and averages add`,`${m.n} × 3.5 = ${m.n} × 3 + ${m.n} × 0.5 = ${3*m.n} + ${m.n/2} = ${fdec(p.ans)}`];
+  case'linearity.sixes':return[`Each die is a 6 with chance 1/6, and averages add`,`${m.n} × 1/6 = ${asNum(m.n,6)}`];
+  case'linearity.cards':return[`Each card is one of the ${m.t} with chance ${m.c}/52`,`Dependence doesn't matter for the average`,`${m.k} × ${m.c}/52 = ${simpTxt(m.k*m.c,52)}`];
   case'linearity.hats':return[`Each person gets their own hat with chance 1/${m.n}`,`Same for any number of people:`,`${m.n} × 1/${m.n} = 1`];
   case'conditional.geq':return[`Only ${Array.from({length:7-m.k},(_,i)=>m.k+i).join(', ')} remain, all equally likely`,`1/${7-m.k}`];
-  case'conditional.geqev':return[`Only ${m.k} to 6 remain, equally likely`,`Average of ${m.k} and 6 = ${fdec(p.ans)}`];
-  case'conditional.evgiven':{const[v]=DIE_EV[m.k];return[`Only ${v.join(', ')} remain`,`Average: ${v.reduce((a,b)=>a+b,0)}/${v.length} = ${A}`]}
-  case'conditional.coinsgiven':return[`"At least one tail" removes only all-heads: ${2**m.n-1} outcomes left`,`Exactly ${m.k} heads: ${m.n} choose ${m.k} = ${nCk(m.n,m.k)}`,`${nCk(m.n,m.k)}/${2**m.n-1} = ${A}`];
-  case'conditional.sumgiven':return[`Pairs that sum to ${m.s}: ${sumWays(m.s)}, all equally likely`,`Exactly one has the first die = ${m.d}`,`1/${sumWays(m.s)}`];
-  case'orderstat.maxle':return[`Biggest ≤ ${m.k} means every die ≤ ${m.k}: ${m.k}/6 each`,`(${m.k}/6)^${m.n} = ${m.k**m.n}/${6**m.n}`,`= ${A}`];
-  case'orderstat.maxeq':return[`P(max ≤ ${m.k}) = ${m.k*m.k}/36`,`P(max ≤ ${m.k-1}) = ${(m.k-1)**2}/36`,`Subtract: ${2*m.k-1}/36 = ${A}`];
-  case'orderstat.minge':return[`Smallest ≥ ${m.k} means every die ≥ ${m.k}: ${7-m.k}/6 each`,`(${7-m.k}/6)^${m.n} = ${(7-m.k)**m.n}/${6**m.n}`,`= ${A}`];
-  case'waiting.until':return[`Success chance each roll: ${7-m.k}/6`,`Wait = 1 ÷ that = ${A}`];
-  case'waiting.biased':return[`Heads chance: ${m.a}/${m.b}`,`Wait = ${m.b}/${m.a} = ${A}`];
-  case'waiting.streak':return m.r===2?[`Let E = wait from scratch; after one head, the wait is H`,`H = 1 + ½·0 + ½·E (a head finishes; a tail restarts)`,`E = 1 + ½·H + ½·E`,`Solve: E = 6`]:
-    [`Each extra head in a row roughly doubles the wait and adds 2`,`1 head: 2. Two in a row: 6. Three: 2 × 6 + 2 = 14`,`= 14`];
-  case'bayes.coin':return[`Imagine ${m.m} coins: 1 two-headed, ${m.m-1} fair`,`Chance of ${m.n} heads: two-headed 1; fair 1/${2**m.n}`,`Weight: 1 × 1 vs ${m.m-1} × 1/${2**m.n}`,`1 ÷ (1 + ${m.m-1}/${2**m.n}) = ${A}`];
-  case'bayes.bags':return[`Each bag is equally likely, and each has ${m.t} balls`,`Red from A: ${m.a} ways; red from B: ${m.b} ways`,`${m.a}/(${m.a} + ${m.b}) = ${A}`];
-  case'bayes.test':return[`Imagine ${m.m*m.f} people: ${m.f} have it, all test positive`,`Healthy: ${m.m*m.f-m.f}; 1 in ${m.f} flagged = ${m.m-1}`,`Positives: ${m.f} real out of ${m.f+m.m-1}`,`= ${A}`];
+  case'conditional.geqev':return[`Only ${m.k} to 6 remain, equally likely; the average of an even run is its middle`,`(${m.k} + 6) ÷ 2 = ${m.k+6} ÷ 2 = ${fdec(p.ans)}`];
+  case'conditional.evgiven':{const[v]=DIE_EV[m.k],S=v.reduce((a,b)=>a+b,0);return[`Only ${v.join(', ')} remain, equally likely`,`Add them: ${v.join(' + ')} = ${S}`,`Average: ${asNum(S,v.length)}`]}
+  case'conditional.coinsgiven':return[`${m.n} flips have ${powTxt(2,m.n)} outcomes; "at least one tail" removes only all-heads: ${2**m.n} − 1 = ${2**m.n-1} left`,`Exactly ${m.k} head${m.k>1?'s':''}: ${nckTxt(m.n,m.k)}`,`${simpTxt(nCk(m.n,m.k),2**m.n-1)}`];
+  case'conditional.sumgiven':{const w=listWays(m.s);return[`Pairs that sum to ${m.s}: ${w.join(', ')} (${w.length}), all equally likely`,`Exactly one has the first die = ${m.d}`,`1/${w.length}`]}
+  case'orderstat.maxle':return[`Biggest ≤ ${m.k} means every die ≤ ${m.k}: ${m.k}/6 each`,...fpowSteps(m.k,6,m.n),`So the chance is ${A}`];
+  case'orderstat.maxeq':return m.k===1?[`Biggest is 1 only if both dice show 1`,`1 pair of 36: 1/36`]:
+    [`Biggest ≤ ${m.k} means both ≤ ${m.k}: ${m.k} × ${m.k} = ${m.k*m.k} of 36 pairs`,`Biggest ≤ ${m.k-1}: ${m.k-1} × ${m.k-1} = ${(m.k-1)**2} pairs`,`Biggest exactly ${m.k} = the first minus the second: ${m.k*m.k} − ${(m.k-1)**2} = ${2*m.k-1} pairs`,simpTxt(2*m.k-1,36)];
+  case'orderstat.minge':return[`Smallest ≥ ${m.k} means every die ≥ ${m.k}: ${7-m.k}/6 each`,...fpowSteps(7-m.k,6,m.n),`So the chance is ${A}`];
+  case'waiting.until':{const s=7-m.k,g=gcd(s,6);return[`Success chance each roll: ${s}/6`+(g>1?` = ${s/g}/${6/g}`:''),`Wait = 1 ÷ chance, which just flips the fraction: `+(s/g>1?`${6/g}/${s/g}${tidy(6/g,s/g)}`:`${6/g}/1 = ${6/g}`)]}
+  case'waiting.biased':return[`Heads chance: ${m.a}/${m.b}`,`Wait = 1 ÷ chance, which just flips the fraction: `+(m.a>1?`${simpTxt(m.b,m.a)}${tidy(m.b,m.a)}`:`${m.b}/1 = ${m.b}`)];
+  case'waiting.streak':return m.r===2?[`Let E = flips needed from scratch, H = flips still needed after one head`,`After a head, flip once: heads (½) → done; tails (½) → back to scratch: H = 1 + ½E`,`From scratch, flip once: heads (½) → you need H more; tails (½) → still at scratch: E = 1 + ½H + ½E`,`Put H in: E = 1 + ½(1 + ½E) + ½E = 1 + ½ + ¼E + ½E = 1.5 + ¾E`,`Take ¾E from both sides: ¼E = 1.5, so E = 1.5 × 4 = 6`]:
+    [`Two heads in a row takes 6 flips on average (the two-in-a-row card)`,`Then flip once more: heads (½) → done; tails (½) → back to scratch, needing all E again`,`E = 6 + 1 + ½E`,`Take ½E from both sides: ½E = 7, so E = 14`];
+  case'bayes.coin':{const P=2**m.n;return[`Imagine ${m.m} coins: 1 two-headed, ${m.m-1} fair`,`The two-headed coin always shows ${m.n} head${m.n>1?'s':''}; a fair coin does ${m.n>1?`with chance ${fpowTxt(1,2,m.n)}`:'half the time'}`,`Run all ${m.m} coins ${P} times each, so the fair counts come out whole: two-headed gives ${P} all-heads runs; fair coins give ${m.m-1} × ${P} ÷ ${P} = ${m.m-1}`,`Two-headed share: ${P}/(${P} + ${m.m-1}) = ${simpTxt(P,P+m.m-1)}`]}
+  case'bayes.bags':return[`Each bag is equally likely, and each has ${m.t} balls`,`Red from A: ${m.a} ways; red from B: ${m.b} ways`,`A's share of the reds: ${m.a}/(${m.a} + ${m.b}) = ${simpTxt(m.a,m.a+m.b)}`];
+  case'bayes.test':{const N=m.m*m.f,H=N-m.f;return[`Imagine ${m.m} × ${m.f} = ${N} people (picked so every count is whole)`,`1 in ${m.m} have it: ${divB(N,m.m)}, and all test positive`,`Healthy: ${N} − ${m.f} = ${H}; 1 in ${m.f} flagged: ${divB(H,m.f)}`,`Positives: ${m.f} + ${m.m-1} = ${m.f+m.m-1}, of which ${m.f} are real: ${simpTxt(m.f,m.f+m.m-1)}`]}
  }
  return[`= ${A}`];
 };
@@ -306,12 +312,12 @@ E.fmtN=fmtN;
 // generated "build" questions: exact answers you can reason toward from things you know
 const BUILD=[
  // only anchors taught in the "Numbers worth carrying" lesson are needed for these
- ()=>{const n=pick([1,7,365]);return{q:`Seconds in ${n===1?'a day':n===7?'a week':'a 365-day year'}`,v:86400*n,unit:'seconds',how:n===1?'60 × 60 = 3,600 an hour, × 24 = 86,400':n===7?'86,400 a day × 7 ≈ 600,000':'86,400 × 365 ≈ 31.5 million'}},
- ()=>({q:'Hours in a 365-day year',v:8760,unit:'hours',how:'24 × 365: 24 × 400 = 9,600, minus 24 × 35 = 840'}),
- ()=>({q:'Minutes in a week',v:10080,unit:'minutes',how:'60 × 24 = 1,440 a day, × 7 ≈ 10,000'}),
- ()=>{const n=rint(11,30);const k=n%10,b=Math.floor(n/10);const base=['','about 1,000','about 1 million','about 1 billion'][b];return{q:`2 to the power ${n}`,v:2**n,unit:'',how:k?`2^${b*10} is ${base}; then × 2^${k} = ${2**k}`:`2^${b*10} is ${base} (a bit more: 1.024^${b})`}},
- ()=>{const r=pick([4,6,8,9,12]),d=72/r,k=rint(1,3),t=d*k;return{q:`£1,000 grown at ${r}% a year for ${t} years`,v:Math.round(1000*(1+r/100)**t),unit:'£',how:`Rule of 72: doubles every 72 ÷ ${r} = ${d} years, so ${k} doubling${k>1?'s':''}: about £${1000*2**k}`}},
- ()=>{const n=rint(20,100);return{q:`Handshakes if ${n} people each shake hands once with everyone else`,v:n*(n-1)/2,unit:'',how:`${n} choose 2 = ${n} × ${n-1} ÷ 2`}}
+ ()=>{const n=pick([1,7,365]);return{q:`Seconds in ${n===1?'a day':n===7?'a week':'a 365-day year'}`,v:86400*n,unit:'seconds',how:n===1?'60 × 60 = 3,600 an hour; × 24 = 3,600 × 20 + 3,600 × 4 = 72,000 + 14,400 = 86,400':n===7?'86,400 a day; × 7 = 80,000 × 7 + 6,400 × 7 = 560,000 + 44,800 = 604,800, about 600,000':'86,400 a day; round to 86,000: 86,000 × 365 = 86,000 × 300 + 86,000 × 65 = 25.8 million + 5.6 million ≈ 31.4 million (exactly 31,536,000)'}},
+ ()=>({q:'Hours in a 365-day year',v:8760,unit:'hours',how:'24 × 365: 24 × 400 = 9,600, minus 24 × 35 = 840, so 9,600 − 840 = 8,760'}),
+ ()=>({q:'Minutes in a week',v:10080,unit:'minutes',how:'60 × 24 = 1,440 a day; × 7 = 1,400 × 7 + 40 × 7 = 9,800 + 280 = 10,080'}),
+ ()=>{const n=rint(11,30);const k=n%10,b=Math.floor(n/10);const base=['','about 1,000','about 1 million','about 1 billion'][b];return{q:`2 to the power ${n}`,v:2**n,unit:'',how:(b===1?'2^10 = 1,024 (double 10 times: 2, 4, 8, …, 512, 1,024), about 1,000':`2^10 ≈ 1,000, so 2^${b*10} = ${Array(b).fill('2^10').join(' × ')} is ${base}`)+(k?`; 2^${n} = 2^${b*10} × 2^${k}, and 2^${k} = ${2**k}, so ${base.replace('about ','about ')} × ${2**k}`:' (a bit more, since 1,024 is a bit more than 1,000)')}},
+ ()=>{const r=pick([4,6,8,9,12]),d=72/r,k=rint(1,3),t=d*k;return{q:`£1,000 grown at ${r}% a year for ${t} years`,v:Math.round(1000*(1+r/100)**t),unit:'£',how:`Rule of 72: doubles every 72 ÷ ${r} = ${d} years. ${t} years ÷ ${d} = ${k} doubling${k>1?'s':''}: £1,000${Array.from({length:k},(_,i)=>` → £${(1000*2**(i+1)).toLocaleString('en-GB')}`).join('')}`}},
+ ()=>{const n=rint(20,100);return{q:`Handshakes if ${n} people each shake hands once with everyone else`,v:n*(n-1)/2,unit:'',how:`${n} choose 2 = ${n} × ${n-1} ÷ 2: ${mulB(n,n-1)}, and ${n*(n-1)} ÷ 2 = ${n*(n-1)/2}`}}
 ];
 E.RBUILD=BUILD;
 E.rangeLevels=()=>{const m=E.M();m.rl=m.rl||{lv:[90]};return m.rl.lv};
@@ -338,7 +344,7 @@ E.parseNum=function(s){s=String(s||'').trim().toUpperCase().replace(/,/g,'');con
   return +m[1]*({'':1,K:1e3,M:1e6,B:1e9})[m[2]]};
 E.rangeLessons={
  intro:{title:'Ranges you can trust',rule:['Give a low and a high number you are 90% sure the answer sits between.','Over many questions, 9 in 10 of your ranges should catch the answer: no more, no less.','Most people start far too narrow. Being right 9 times in 10 needs more width than it feels like.'],
-   ex:['Height of the Eiffel Tower?','A tall building is about 3 m a floor. The tower looks like a 100-storey building, so around 300 m.','How unsure am I? It could easily be 250 or 400.','90% range: 220 to 450 m. (Answer: 330 m.)']},
+   ex:['Height of the Eiffel Tower?','A tall building is about 3 m a floor. The tower looks like a 100-storey building: 100 × 3 = around 300 m.','How unsure am I? It could easily be 250 or 400.','90% range: 220 to 450 m. (Answer: 330 m.)']},
  widen:{title:'Widen on purpose',rule:['Your ranges are catching the answer less often than they should. That\'s overconfidence, and it\'s normal.','Take your first instinct, then stretch both ends until it feels slightly too wide.','A range that feels a bit uncomfortable is usually about right.'],
    ex:['Speed of sound in air?','Instinct: 300 to 350 m/s.','Stretch: could I be off by a third? Yes, so 250 to 450.','Answer: 343 m/s. The tight range only just caught it.']},
  anchor:{title:'Set each end separately',rule:['Your misses lean to one side, a sign of anchoring: starting from one number and nudging it.','Instead ask two separate questions: "what is the smallest it could believably be?" and "the largest?"','Answer each on its own, then put them together.'],
@@ -346,17 +352,17 @@ E.rangeLessons={
  tighten:{title:'Don\'t go overboard',rule:['Your ranges catch the answer almost every time, but they\'re very wide. That\'s safe and useless.','A market quoted that wide never trades. Pull both ends in until you\'d expect to miss about 1 in 10.'],
    ex:['Height of Ben Nevis?','Too wide: 100 to 10,000 m. It always hits, but says nothing.','Better: the UK\'s highest mountain, well below the Alps, so 900 to 1,800 m.','Answer: 1,345 m.']},
  build:{title:'Build it from pieces',rule:['When you don\'t know a number, build it from parts you do know, and estimate each part.','Multiply the parts. Then widen, because the errors in each part stack up.'],
-   ex:['Seconds in a week?','60 seconds × 60 minutes = 3,600 an hour.','× 24 ≈ 86,000 a day. × 7 ≈ 600,000.','Since this one is pure arithmetic, the range can be tight: 590,000 to 620,000. (Answer: 604,800.)']},
+   ex:['Seconds in a week?','60 seconds × 60 minutes = 3,600 an hour.','× 24: 3,600 × 20 + 3,600 × 4 = 72,000 + 14,400 = 86,400 a day. × 7: 560,000 + 44,800 = 604,800, about 600,000.','Since this one is pure arithmetic, the range can be tight: 590,000 to 620,000. (Answer: 604,800.)']},
  refs:{title:'Hang it on something you know',rule:['Years are easier when you anchor them to events you\'re sure of.','Ask: before or after this? Around the same time as that?'],
    ex:['Year the Titanic sank?','Before the First World War (1914), so before 1914.','After powered flight began (1903).','Range 1903 to 1914. (Answer: 1912.)']},
- anchors:{title:'Numbers worth carrying',rule:['A few numbers let you build lots of others: 86,400 seconds in a day, 8,760 hours in a year, about 31.5 million seconds in a year.','2^10 = 1,024, about 1,000. So 2^20 ≈ 1 million and 2^30 ≈ 1 billion.','Rule of 72: at r% a year, money doubles every 72 ÷ r years.','Pairs from n people: n × (n − 1) ÷ 2.'],
-   ex:['2 to the power 25?','2^20 is about 1 million.','2^5 = 32, so about 32 million.','Exact is 33.6 million. A tight range works here: 30 to 36 million.']},
+ anchors:{title:'Numbers worth carrying',rule:['A few numbers let you build lots of others: 86,400 seconds in a day (60 × 60 × 24), 8,760 hours in a year (24 × 365), about 31.5 million seconds in a year (86,400 × 365).','2^10 = 1,024 (keep doubling: 2, 4, 8, …, 512, 1,024), about 1,000. So 2^20 = 2^10 × 2^10 ≈ 1,000 × 1,000 = 1 million, and 2^30 ≈ 1 billion.','Rule of 72: at r% a year, money doubles every 72 ÷ r years.','Pairs from n people: n × (n − 1) ÷ 2.'],
+   ex:['2 to the power 25?','2^20 is about 1 million.','2^25 = 2^20 × 2^5, and 2^5 = 32, so about 1 million × 32 = 32 million.','Exact is 33.6 million. A tight range works here: 30 to 36 million.']},
  l95:{title:'95% ranges',rule:['Same game, stricter: now only 1 answer in 20 should fall outside your range.','Going from 90% to 95% needs noticeably more width, not a little: the last few percent live in the tails.','Start from your 90% range and push each end out by about half as much again.'],
    ex:['Length of the River Thames?','A 90% range might be 250 to 500 km.','For 95%, push each end out: 200 to 650 km.','Answer: 346 km. Both would catch it; the 95% one would also survive a bigger surprise.']},
  l50:{title:'50% ranges',rule:['Now give a range you\'re only 50% sure of: it should MISS about half the time.','That means tight. Roughly your best guess, give or take a quarter.','This is the closest thing to quoting a market: a narrow price you\'d expect the truth to land either side of.'],
    ex:['Height of Big Ben\'s tower?','Best guess: about 95 m.','Give or take a quarter: 75 to 120 m.','Answer: 96 m. A hit, but at 50% you should expect plenty of misses, and that\'s fine.']},
  multiples:{title:'Think in multiples',rule:['For big numbers, being off by 30% is easy, so think "within 3 times" rather than "plus or minus 100".','Pick a middle guess, then set low = middle ÷ 3 and high = middle × 3, and adjust from there.'],
-   ex:['Area of Nigeria?','About a third the area of India, maybe 1 million km².','Within 3×: 330,000 to 3 million km².','Answer: 923,768 km².']}
+   ex:['Area of Nigeria?','About a third the area of India, maybe 1 million km².','Within 3×: 1 million ÷ 3 ≈ 330,000 and 1 million × 3 = 3 million, so 330,000 to 3 million km².','Answer: 923,768 km².']}
 };
 // Guided tries after each range lesson. kind: 'guess' = best guess first, then a suggested stretch;
 // 'ends' = set low and high as two separate questions; 'events' = years from events before/after; 'pieces' = build question with its pieces shown.
@@ -435,12 +441,12 @@ E.betVerdict=function(bet,f){const k=bet.kelly;
   if(Math.abs(bet.ev)<1e-9)return f===0?{v:'good',s:1,t:'Right to skip: a fair bet has no edge, so the right size is zero.'}:{v:'bad',s:-Math.min(1,f/0.1),t:'A fair bet: no edge, only risk. The right size is zero.'};
   if(k<=0)return f===0?{v:'good',s:1,t:'Right to skip: this bet loses money on average.'}:{v:'bad',s:-Math.min(1,f/0.05),t:`Bad bet: it loses ${Math.round(-bet.ev*100)}p per £1 on average. Skip these.`};
   const gk=growth(bet.pf,bet.b,k),g=growth(bet.pf,bet.b,f),s=Math.max(-1,Math.min(1,g/gk)),r=f/k;
-  const kp=Math.round(k*100);
-  if(f===0)return{v:'skip',s:0,t:`Good bet skipped: it's worth +${Math.round(bet.ev*100)}p per £1. Kelly says about ${kp}%.`};
-  if(r<0.25)return{v:'small',s,t:`Too small. Kelly says about ${kp}%.`};
-  if(r<=1.25)return{v:'good',s,t:r<0.75?`Good: about half-Kelly (Kelly ≈ ${kp}%).`:`Good size (Kelly ≈ ${kp}%).`};
-  if(r<=2)return{v:'big',s,t:`Too big. Kelly says about ${kp}%; this risks more than the edge pays for.`};
-  return{v:'huge',s,t:`Far too big: at this size you give up most or all of the long-run growth, and risk huge swings. Kelly ≈ ${kp}%.`}};
+  const kp=Math.round(k*100),[pn,pd]=bet.p,num=pn*bet.b-(pd-pn),kw=` (Kelly = edge ÷ odds. Edge: ${pn}/${pd} × ${bet.b} − ${pd-pn}/${pd} = ${pn*bet.b}/${pd} − ${pd-pn}/${pd} = ${num}/${pd} per £1. ÷ ${bet.b} = ${num}/${pd*bet.b} = ${Math.round(num/(pd*bet.b)*1e4)/1e4} ≈ ${kp}%.)`;
+  if(f===0)return{v:'skip',s:0,t:`Good bet skipped: it's worth +${Math.round(bet.ev*100)}p per £1. Kelly says about ${kp}%.${kw}`};
+  if(r<0.25)return{v:'small',s,t:`Too small. Kelly says about ${kp}%.${kw}`};
+  if(r<=1.25)return{v:'good',s,t:r<0.75?`Good: about half-Kelly.${kw}`:`Good size.${kw}`};
+  if(r<=2)return{v:'big',s,t:`Too big. Kelly says about ${kp}%; this risks more than the edge pays for.${kw}`};
+  return{v:'huge',s,t:`Far too big: at this size you give up most or all of the long-run growth, and risk huge swings. Kelly ≈ ${kp}%.${kw}`}};
 E.betAnswers=function(){const out=[];for(const r of st().rounds)if(r.type==='bet')for(const p of r.problems||[])out.push(p);return out};
 E.betStats=function(){const a=E.betAnswers(),w=a.slice(-80),pos=w.filter(p=>p.k>0),neg=w.filter(p=>p.k<=0);
   const ratios=pos.filter(p=>p.f>0).map(p=>p.f/p.k).sort((x,y)=>x-y),med=ratios.length?ratios[Math.floor(ratios.length/2)]:0;
@@ -454,11 +460,11 @@ E.betLessons={
  kelly:{title:'How much to bet',rule:['Even a good bet can ruin you if you bet too much: a few losses in a row and your pot can\'t recover.','Kelly rule: bet the edge divided by the odds. Edge = value per £1; odds = what it pays to 1.','Many traders bet half of that. You grow almost as fast with much smaller swings.'],
    ex:['A coin lands heads 60% of the time, pays even money (1 to 1).','Value per £1: 0.6 × 1 − 0.4 × 1 = 0.2. That\'s the edge.','Kelly: edge ÷ odds = 0.2 ÷ 1 = 20% of your pot.','Half-Kelly: 10%. Betting 50% here would actually shrink your pot over time.']},
  overbet:{title:'You\'re betting too big',rule:['Your stakes are well above what the edge supports.','Around double Kelly, long-run growth falls close to zero: all that risk for almost nothing. Go further and you expect to shrink.','When unsure, half-Kelly is the safe choice.'],
-   ex:['A 25% shot paying 4 to 1.','Edge: 0.25 × 4 − 0.75 = 0.25 per £1.','Kelly: 0.25 ÷ 4 ≈ 6%. Half-Kelly ≈ 3%.','A big payout doesn\'t mean a big bet: rare wins need small stakes.']},
+   ex:['A 25% shot paying 4 to 1.','Edge: 0.25 × 4 = 1, minus 0.75 for losing: 1 − 0.75 = 0.25 per £1.','Kelly: 0.25 ÷ 4 = 0.0625, about 6%. Half-Kelly: about 3%.','A big payout doesn\'t mean a big bet: rare wins need small stakes.']},
  underbet:{title:'You\'re leaving money on the table',rule:['You\'re skipping or tiny-betting good bets.','Caution is good, but a real edge deserves real size: about half to full Kelly.'],
-   ex:['A coin lands heads 65%, pays even money.','Edge: 0.65 − 0.35 = 0.3.','Kelly: 0.3 ÷ 1 = 30%. Half-Kelly 15%.','Betting 2% here wastes most of a strong edge.']},
+   ex:['A coin lands heads 65%, pays even money.','Edge: 0.65 × 1 − 0.35 × 1 = 0.3.','Kelly: 0.3 ÷ 1 = 30%. Half-Kelly 15%.','Betting 2% here wastes most of a strong edge.']},
  badbets:{title:'Check the sign first',rule:['You\'re taking bets that lose money on average.','Before sizing anything, work out the value per £1. If it\'s negative, the right size is zero.'],
-   ex:['Draw a card: an ace pays 10 to 1.','Win 1/13: 10/13. Lose 12/13: 12/13.','10/13 − 12/13 = −2/13 per £1.','Looks exciting, loses money. Skip.']},
+   ex:['Draw a card: an ace pays 10 to 1.','Win 1/13 of the time (4 aces in 52): 1/13 × 10 = 10/13. Lose 12/13 of the time: 12/13 × 1 = 12/13.','10/13 − 12/13 = −2/13 per £1.','Looks exciting, loses money. Skip.']},
  chase:{title:'Don\'t chase losses',rule:['You bet bigger right after losing. Each bet is independent: a loss doesn\'t make the next win more likely.','Size every bet from your current pot and the edge, nothing else.'],
    ex:['You lost the last 3 coin flips.','The next flip has exactly the same chance as before.','Your pot is smaller, so the Kelly stake in £ is smaller too.','Bigger bets after losses are how pots go to zero.']}
 };
@@ -503,21 +509,21 @@ const moments=d=>{const ev=sum(d.map(([v,p])=>v*p));return{ev,sd:Math.sqrt(Math.
 E.tdist={distOf,binom,hyper,moments};
 // one-off contracts for interview-style quotes
 const CONTRACTS=[
- {id:'d1',lv:1,name:'One die roll',how:'(1+2+…+6) ÷ 6 = 3.5',dist:()=>distOf(a=>a[0],1)},
+ {id:'d1',lv:1,name:'One die roll',how:'(1 + 2 + 3 + 4 + 5 + 6) ÷ 6 = 21 ÷ 6 = 3.5',dist:()=>distOf(a=>a[0],1)},
  {id:'d2',lv:1,name:'The sum of two dice',how:'3.5 + 3.5 = 7',dist:()=>distOf(a=>a[0]+a[1],2)},
  {id:'d3',lv:1,name:'The sum of three dice',how:'3 × 3.5 = 10.5',dist:()=>distOf(a=>a[0]+a[1]+a[2],3)},
  {id:'c10',lv:1,name:'Heads in 10 coin flips',how:'10 × ½ = 5',dist:()=>binom(10,0.5)},
  {id:'d20',lv:1,name:'One roll of a 20-sided die',how:'(1 + 20) ÷ 2 = 10.5',dist:()=>Array.from({length:20},(_,i)=>[i+1,1/20])},
  {id:'x10',lv:2,name:'10 times one die roll',how:'10 × 3.5 = 35',dist:()=>distOf(a=>10*a[0],1)},
  {id:'c40',lv:2,name:'Heads in 40 coin flips',how:'40 × ½ = 20',dist:()=>binom(40,0.5)},
- {id:'mx3',lv:2,name:'The largest of three dice',how:'add up P(max ≥ k) for k = 1…6, where P(max ≤ k) = (k/6)³: about 4.96',dist:()=>distOf(a=>Math.max(...a),3)},
- {id:'mn2',lv:2,name:'The smaller of two dice',how:'add up P(min ≥ k) = ((7−k)/6)² for k = 1…6: about 2.53',dist:()=>distOf(a=>Math.min(...a),2)},
- {id:'pr2',lv:2,name:'The product of two dice',how:'independent, so 3.5 × 3.5 = 12.25',dist:()=>distOf(a=>a[0]*a[1],2)},
+ {id:'mx3',lv:2,name:'The largest of three dice',how:'average = P(max ≥ 1) + P(max ≥ 2) + … + P(max ≥ 6). P(max ≥ k) = 1 − ((k − 1)/6)³: 216/216, 215/216, 208/216, 189/216, 152/216, 91/216 (cubes 1, 8, 27, 64, 125 taken from 216). Tops add to 1071: 1071 ÷ 216 ≈ 4.96',dist:()=>distOf(a=>Math.max(...a),3)},
+ {id:'mn2',lv:2,name:'The smaller of two dice',how:'average = P(min ≥ 1) + … + P(min ≥ 6), and P(min ≥ k) = ((7 − k)/6)²: 36/36, 25/36, 16/36, 9/36, 4/36, 1/36. Tops add to 91: 91 ÷ 36 ≈ 2.53',dist:()=>distOf(a=>Math.min(...a),2)},
+ {id:'pr2',lv:2,name:'The product of two dice',how:'independent, so 3.5 × 3.5 = 3 × 3.5 + 0.5 × 3.5 = 10.5 + 1.75 = 12.25',dist:()=>distOf(a=>a[0]*a[1],2)},
  {id:'h4',lv:2,name:'Hearts in a 4-card hand',how:'4 cards × ¼ = 1',dist:()=>hyper(52,13,4)},
- {id:'rr',lv:3,name:'One die, and the holder may re-roll it once',how:'the holder re-rolls 1–3: ½ × 5 + ½ × 3.5 = 4.25',dist:()=>distOf(a=>a[0]>=4?a[0]:a[1],2)},
+ {id:'rr',lv:3,name:'One die, and the holder may re-roll it once',how:'the holder keeps 4–6 (average 5) and re-rolls 1–3 (worth 3.5): ½ × 5 + ½ × 3.5 = 2.5 + 1.75 = 4.25',dist:()=>distOf(a=>a[0]>=4?a[0]:a[1],2)},
  {id:'w6',lv:3,name:'Rolls of a die until the first 6',how:'1 ÷ (1/6) = 6',dist:()=>{const o=[];for(let k=1;k<=600;k++)o.push([k,(5/6)**(k-1)/6]);return o}},
- {id:'df3',lv:3,name:'Different faces showing when you roll 3 dice',how:'6 × (1 − (5/6)³) ≈ 2.53',dist:()=>distOf(a=>new Set(a).size,3)},
- {id:'a5',lv:3,name:'Aces in a 5-card hand',how:'5 × 4/52 ≈ 0.38',dist:()=>hyper(52,4,5)}];
+ {id:'df3',lv:3,name:'Different faces showing when you roll 3 dice',how:'each face is missed by all 3 dice with chance (5/6)³ = 125/216 ≈ 0.58, so it shows with chance about 1 − 0.58 = 0.42; add over 6 faces: 6 × 0.42 ≈ 2.53',dist:()=>distOf(a=>new Set(a).size,3)},
+ {id:'a5',lv:3,name:'Aces in a 5-card hand',how:'each card is an ace with chance 4/52 = 1/13; 5 × 1/13 = 5/13 ≈ 0.38',dist:()=>hyper(52,4,5)}];
 for(const c of CONTRACTS){const m=moments(c.dist());c.ev=m.ev;c.sd=m.sd}
 E.CONTRACTS=CONTRACTS;
 
@@ -637,14 +643,14 @@ const RANKT=v=>({1:'A',11:'J',12:'Q',13:'K'})[v]||String(v);
 // a partly revealed total, like the desk game: fair = seen + expected unseen
 function partCard(){const t=pick(['dice','dice','coins','cards']);
   if(t==='dice'){const n=pick([3,4,5]),k=rint(1,n-1),v=Array.from({length:k},()=>rint(1,6)),h=n-k,S=sum(v);
-    return{k:'q',sub:'part',name:`the sum of ${n} dice`,ev:S+3.5*h,sd:Math.sqrt(h*35/12),pos:0,p:{t,n,v},how:`seen ${v.join(' + ')} = ${S}, plus ${h} hidden × 3.5 = ${nf(S+3.5*h)}`,
+    return{k:'q',sub:'part',name:`the sum of ${n} dice`,ev:S+3.5*h,sd:Math.sqrt(h*35/12),pos:0,p:{t,n,v},how:`seen ${v.length>1?`${v.join(' + ')} = ${S}`:S}, plus ${h} hidden × 3.5 = ${nf(3.5*h)}: ${S} + ${nf(3.5*h)} = ${nf(S+3.5*h)}`,
       q:`${n} dice are rolled. Showing: ${v.join(', ')}. ${h} still hidden. Make a market on the total.`}}
   if(t==='coins'){const n=pick([10,20]),k=pick([4,6,8].filter(x=>x<n)),H=Array.from({length:k},()=>Math.random()<0.5?1:0).reduce((a,b)=>a+b,0),h=n-k;
-    return{k:'q',sub:'part',name:`heads in ${n} flips`,ev:H+h/2,sd:Math.sqrt(h)/2,pos:0,p:{t,n,k,H},how:`${H} head${H===1?'':'s'} so far, plus ${h} flips left × ½ = ${nf(H+h/2)}`,
+    return{k:'q',sub:'part',name:`heads in ${n} flips`,ev:H+h/2,sd:Math.sqrt(h)/2,pos:0,p:{t,n,k,H},how:`${H} head${H===1?'':'s'} so far, plus ${h} flips left × ½ = ${nf(h/2)}: ${H} + ${nf(h/2)} = ${nf(H+h/2)}`,
       q:`${n} coins are flipped. ${k} have been revealed: ${H} head${H===1?'':'s'}. ${h} still hidden. Make a market on the total number of heads.`}}
   const n=pick([3,4]),k=rint(1,n-1),D=DECK.slice(),v=[];for(let i=0;i<k;i++)v.push(D.splice(Math.floor(Math.random()*D.length),1)[0]);
   const h=n-k,mu=mean(D),s2=mean(D.map(y=>(y-mu)**2)),N=D.length,S=sum(v);
-  return{k:'q',sub:'part',name:`the sum of ${n} cards`,ev:S+h*mu,sd:Math.sqrt(h*s2*(N-h)/(N-1)),pos:0,p:{t,n,v},how:`seen ${S}, plus ${h} hidden × ${nf(mu)} (the average card left) = ${nf(S+h*mu)}`,
+  return{k:'q',sub:'part',name:`the sum of ${n} cards`,ev:S+h*mu,sd:Math.sqrt(h*s2*(N-h)/(N-1)),pos:0,p:{t,n,v},how:`seen ${S}. The ${N} cards left add to 364 − ${S} = ${364-S} (a full deck adds to 4 × 91 = 364), so they average ${364-S} ÷ ${N} ≈ ${Math.round(mu*100)/100}. Hidden: ${h} × ${Math.round(mu*100)/100} ≈ ${nf(h*mu)}. Total: ${S} + ${nf(h*mu)} ≈ ${nf(S+h*mu)}`,
     q:`${n} cards are dealt from a deck (A = 1 … K = 13). Showing: ${v.map(RANKT).join(', ')}. ${h} still face down. Make a market on the total.`}}
 // a requote after a fill at the desk: exact fair value given the fill, from the same model as the desk game
 function requoteCard(){for(let tries=0;tries<200;tries++){const s=pick([1,2]),items=Array.from({length:4},()=>rint(1,6)),g={id:'dice',items,x:items[3],value:sum(items)};
@@ -675,15 +681,15 @@ E.cardScore=function(card,ans){if(card.k==='q')return E.quoteScore({bid:ans.bid,
 /* ---- lessons ---- */
 E.tradeLessons={
  intro:{title:'What a market is',rule:['A market is two prices. The bid is what you\'ll pay; the offer is what you\'ll sell at. "6 at 8, 10 up" means you\'ll buy 10 at 6 or sell 10 at 8.','Put fair value between them: buy below what it\'s worth, sell above it.','"Sold" means someone sold to your bid. "Take \'em" means someone bought your offer.','How wide? Quick rule: about a quarter of the full possible range (two dice run 2 to 12, so about 2.5 wide). For many coins use ½ × √n.','Profit from a trade = size × how far your price was from fair.'],
-   ex:['Make a market on one die roll.','Fair value: (1 + 2 + … + 6) ÷ 6 = 3.5.','A roll usually lands about 1.7 away from 3.5, so a width of 1 to 2 is sensible.','"3 at 4, 10 up": you buy at 3 and sell at 4, either side of 3.5.','Part revealed? Fair = what you can see + what you expect from the rest. Two dice, one shows 5: 5 + 3.5 = 8.5, so "8 at 9".','If someone buys 10 from you at 4 and fair is 3.5, you expect to make 10 × (4 − 3.5) = 5.']},
+   ex:['Make a market on one die roll.','Fair value: (1 + 2 + 3 + 4 + 5 + 6) ÷ 6 = 21 ÷ 6 = 3.5.','A roll usually lands about 1.7 away from 3.5, so a width of 1 to 2 is sensible.','"3 at 4, 10 up": you buy at 3 and sell at 4, either side of 3.5.','Part revealed? Fair = what you can see + what you expect from the rest. Two dice, one shows 5: 5 + 3.5 = 8.5, so "8 at 9".','If someone buys 10 from you at 4 and fair is 3.5, you expect to make 10 × (4 − 3.5) = 5.']},
  center:{title:'Centre on fair value',rule:['Fair value of a total = what you can see + what you expect from what you can\'t.','Each hidden die adds 3.5, each hidden coin ½, each hidden card about 7.','Put the middle of your market right on that number.'],
    ex:['Four dice: two show 5 and 2, two are hidden.','Seen: 5 + 2 = 7.','Hidden: 2 × 3.5 = 7.','Fair ≈ 14, so something like "13 at 15".']},
  width:{title:'How wide',rule:['Width should match how far the answer usually lands from fair (one "typical miss").','Too tight, and anyone who knows more picks you off. Too wide, and nobody trades, so you earn nothing.','Typical miss: one die ≈ 1.7; n dice ≈ 1.7 × √n; n coins ≈ ½ × √n.'],
-   ex:['Three hidden dice. Make a market.','Fair: 3 × 3.5 = 10.5.','Typical miss: 1.7 × √3 ≈ 3.','About 3 wide: "9 at 12".']},
+   ex:['Three hidden dice. Make a market.','Fair: 3 × 3.5 = 10.5.','Typical miss: 1.7 × √3, and √3 ≈ 1.7 (since 1.7 × 1.7 ≈ 2.9), so 1.7 × 1.7 ≈ 2.9, about 3.','About 3 wide: "9 at 12".']},
  adverse:{title:'Fills are information',rule:['Ask: "Conditional on my order being filled, what is it worth?"','If someone who might know more buys from you, fair is probably higher: move your market up. If they sell to you, move it down.','If they\'re trading for reasons that have nothing to do with price, the fill tells you little.','The same goes for a bid being accepted: if the seller knows the value and says yes, it\'s probably worth less than you hoped (the winner\'s curse).'],
    ex:['Four dice, two showing 5 and 2. You\'re "13 at 15".','A trader who peeked at a hidden die says "take \'em".','They\'d only buy at 15 if their die looks high.','So fair is now above 14: try "14 at 16".']},
  inventory:{title:'Lean to lose a position',rule:['A big position is risk, even when you traded at good prices.','Long? Shade both prices down a little, so buyers come to you and sellers don\'t.','Short? Shade both up. Keep fair value inside your market.'],
-   ex:['Fair is 12, you\'d normally say "11 at 13".','You\'re long 20.','Shade down about a third of a typical miss.','"10.5 at 12.5": still around fair, but leaning to sell.']},
+   ex:['Fair is 12, you\'d normally say "11 at 13".','You\'re long 20.','Shade down about a third of a typical miss (one wide market here is 2, so shade about 0.5).','"10.5 at 12.5": still around fair, but leaning to sell.']},
  jargon:{title:'Desk words',rule:['"4 bid for 10": you\'ll buy 10 at 4. "I have 10 at 6": you\'ll sell 10 at 6. "4 at 6, 10 up": both.','"Sold" hits your bid (they sell to you). "Take \'em" lifts your offer (they buy from you). Both trade the full size.','"I buy 5" or "I sell 5" is a partial fill: the rest stays up until it trades or you say "I\'m out".'],
    ex:['You\'re "4 at 6, 20 up".','Reply: "I buy 5".','They bought 5 from you at 6.','15 are still offered at 6 until you say "I\'m out".']}};
 E.tradeGuides={intro:'q',center:'q',width:'q',adverse:'react',inventory:'skew',jargon:'jar'};

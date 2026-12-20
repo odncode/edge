@@ -1,6 +1,6 @@
 {
 'use strict';
-const VERSION='0.8.0';
+const VERSION='0.8.1';
 const C=E.C,$=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mean=E.u.mean,sec=ms=>(ms/1000).toFixed(1)+'s';
@@ -119,7 +119,7 @@ function renderResults(r,full,notes){
     <p style="margin:0;color:var(--mut)">${r.type==='facts'?`correct in 2 minutes · ${miss.length} miss${miss.length===1?'':'es'}`:`right first time · ${full.length?sec(mean(full.map(p=>p.ms)))+' average':''}`}</p>`;
   for(const n of withSession(notes))h+=`<div class="note ${n.k}">${esc(n.t)}</div>`;
   const list=miss.length?miss:full.slice().sort((a,b)=>b.ms-a.ms).slice(0,3);
-  if(list.length)h+=`<div class="card"><b>${miss.length?'Missed':'Slowest'}</b>${list.map(p=>`<details><summary><span>${esc(p.q)}</span><span>${esc(p.ans)}</span></summary><ol>${p.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`).join('')}</div>`;
+  if(list.length)h+=`<div class="card"><b>${miss.length?'Missed':'Slowest'}</b>${list.map(p=>`<details><summary><span>${esc(p.q)}</span><span>${esc(p.ans)}</span></summary><ol>${p.steps.map(s=>`<li>${mx(s)}</li>`).join('')}</ol></details>`).join('')}</div>`;
   h+=`<button class="deal" id="again" style="margin-top:16px">${esc(nx.label.toUpperCase())}<small>${esc(nx.sub)}</small></button><div class="links"><a href="#" data-go="home">Table</a></div>`;
   $('results').innerHTML=h;$('again').onclick=()=>go(nx);show('results');
 }
@@ -283,7 +283,7 @@ function bgo(){if(!BG||BG.done)return;const b=BG.cur;
   if(BG.rev){BG.rev=false;return bnext()}
   if(BG.step==='call'){if(!BG.call)return toast('Pick good, fair or bad');const truth=Math.abs(b.ev)<1e-9?'fair':b.ev>0?'good':'bad';
     const [pn,pd]=b.p,num=pn*b.b-(pd-pn);
-    $('bstage').insertAdjacentHTML('beforeend',`<div class="bverdict ${BG.call===truth?'bv-good':'bv-bad'}">${BG.call===truth?'Right.':'Not quite.'} ${pn}/${pd} × ${b.b} − ${pd-pn}/${pd} = ${num}/${pd} per £1: ${truth==='good'?'a good bet':truth==='bad'?'a bad bet':'fair, no edge'}.</div>`);
+    $('bstage').insertAdjacentHTML('beforeend',`<div class="bverdict ${BG.call===truth?'bv-good':'bv-bad'}">${BG.call===truth?'Right.':'Not quite.'} ${pn}/${pd} × ${b.b} − ${pd-pn}/${pd} = ${pn*b.b}/${pd} − ${pd-pn}/${pd} = ${num}/${pd} per £1: ${truth==='good'?'a good bet':truth==='bad'?'a bad bet':'fair, no edge'}.</div>`);
     if(BG.guide==='kelly'&&truth==='good'){BG.step='size';setTimeout(()=>{if(BG)bdraw()},1400);return}
     // ev-only lesson tries end here
     const okc=BG.call===truth;BG.problems.push({d:b.d,pf:b.pf,b:b.b,k:b.kelly,ev:b.ev,f:0,won:false,set:BG.id,call:BG.call,ok:okc,s:okc?1:0,v:okc?'good':'bad'});BG.rev=true;$('bgo').textContent='NEXT';return}
