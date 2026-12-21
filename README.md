@@ -9,7 +9,7 @@ Five modes, unlocked as you go:
 - **Trading** (♥): making markets. Desk games with an informed trader, and interview-style cards.
 - **Puzzle** (★): one puzzle a day, with a plan step, hints, a worked solution and a follow-up question.
 
-The **JS ready** bar weights Trading and Puzzles 25% each, Quick-fire 20%, Betting and Ranges 15% each. A mode fades if you leave it unplayed for more than 10 days. Stats shows what full marks means for each mode.
+The **ready** bar weights Trading and Puzzles 25% each, Quick-fire 20%, Betting and Ranges 15% each. A mode fades if you leave it unplayed for more than 10 days. Stats shows what full marks means for each mode.
 
 Content follows Zhou's *A Practical Guide to Quantitative Finance Interviews*, Crack's *Heard on the Street* and the Jane Street *Probability and Markets* guide, in original wording. Source notes are kept as comments in the code.
 
