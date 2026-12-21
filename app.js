@@ -1,6 +1,6 @@
 {
 'use strict';
-const VERSION='0.8.3';
+const VERSION='0.8.4';
 const C=E.C,$=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mean=E.u.mean,sec=ms=>(ms/1000).toFixed(1)+'s';
@@ -78,6 +78,8 @@ function startSet(kind,only){
     <div class="tbar"><i id="tb"${timed?'':' style="width:0"'}></i></div>
     <div class="stage" id="stage"></div>${keypad()}`;
   $('quit').onclick=()=>{stop();R=null;toast('Set discarded');renderHome()};
+  // no clock, time bar or live score on screen during a timed set; untimed sets keep their question count
+  $('round').classList.toggle('notime',timed);
   show('round');next();if(timed){R.timer=setInterval(tick,200);tick()}
 }
 function next(){
